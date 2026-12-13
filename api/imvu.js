@@ -11,7 +11,7 @@ const CREATORS = [
   { id: "272242282" }, //  HALFNAKED
 ];
 const PER_CREATOR = 25; // produk per kreator (maksimal 25)
-const SORT = "best";    // pilih salah satu kunci di SORTS
+const SORT = "newest";    // pilih salah satu kunci di SORTS
 const SORTS = {
   best: {},                                                    // urutan bawaan IMVU (Best Match)
   newest: { quickfind: "new", sort: "id", sortorder: "desc" }, // terbaru
