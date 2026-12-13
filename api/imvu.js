@@ -10,7 +10,7 @@ const CREATORS = [
   { id: "73717541" }, //  SBY
   { id: "272242282" }, //  HALFNAKED
 ];
-const PER_CREATOR = 12; // produk per kreator (maksimal 25)
+const PER_CREATOR = 25; // produk per kreator (maksimal 25)
 const SORT = "best";    // pilih salah satu kunci di SORTS
 const SORTS = {
   best: {},                                                    // urutan bawaan IMVU (Best Match)
