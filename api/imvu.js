@@ -5,7 +5,7 @@
 // Kreator yang ditampilkan: cukup tulis username IMVU-nya (huruf besar/kecil bebas).
 // Kalau ada username yang tidak ketemu, pakai bentuk { id: "ANGKA" } untuk kreator itu
 // (ANGKA = angka setelah "manufacturers_id=" di URL toko kreator).
-const CREATORS = ["Kugo", "M4AD", "UAP", "SBY", "HALFNAKED"];
+const CREATORS = ["Kugo", "M4AD", "Erry", "UAP", "SBY", "HALFNAKED"];
 const PER_CREATOR = 25; // produk per kreator (maksimal 25)
 const SORT = "newest";  // pilih salah satu kunci di SORTS
 const SORTS = {
