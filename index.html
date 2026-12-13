@@ -7,7 +7,8 @@
 <meta name="description" content="Marketplace of SNPDRNK Virtual Collective: IMVU and Roblox items from our creators.">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website"><meta property="og:title" content="Marketplace — SNPDRNK Virtual Collective"><meta property="og:description" content="IMVU and Roblox items from SNPDRNK creators.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%96%A4%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://userimages01-akm.imvu.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&family=UnifrakturMaguntia&display=swap">
@@ -221,7 +222,7 @@ function renderBanners(live){
     [...t.children].forEach((x,k)=>{x.classList.toggle("on",k===slide);if(k===slide){const r=x.getBoundingClientRect(),tr=t.getBoundingClientRect();t.scrollTo({left:t.scrollLeft+r.left-tr.left-(t.clientWidth-r.width)/2,behavior:"smooth"})}});
     const [nm,ls]=cs[slide],l2=ls.slice();
     if(so!=="new")l2.sort((a,c)=>so==="lo"?pn(a)-pn(c):pn(c)-pn(a));
-    m.replaceChildren(sec("Best of "+nm,l2,""));   // produk di bawah mengikuti creator pada banner
+    m.replaceChildren(sec("Latest products from "+nm,l2,""));   // produk di bawah mengikuti creator pada banner
     const rest=live.filter(i=>!i.by);if(rest.length)m.append(sec("More",rest,""));
   };
   const auto=()=>{clearInterval(timer);if(!RM&&HV)timer=setInterval(()=>show(slide+1),7000)};
