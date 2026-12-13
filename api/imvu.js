@@ -2,16 +2,12 @@
 // Mengambil produk dari pencarian katalog IMVU di sisi server (browser tidak bisa, diblokir CORS).
 // Hasilnya di-cache 30 menit supaya IMVU tidak dibanjiri request.
 
-// Kreator yang ditampilkan. ID = angka setelah "manufacturers_id=" pada link toko kreator di IMVU.
-const CREATORS = [
-  { id: "169961820" }, // Kugo
-  { id: "353821255" }, // M4AD
-  { id: "290045234" }, //  Uap
-  { id: "73717541" }, //  SBY
-  { id: "272242282" }, //  HALFNAKED
-];
+// Kreator yang ditampilkan: cukup tulis username IMVU-nya (huruf besar/kecil bebas).
+// Kalau ada username yang tidak ketemu, pakai bentuk { id: "ANGKA" } untuk kreator itu
+// (ANGKA = angka setelah "manufacturers_id=" di URL toko kreator).
+const CREATORS = ["Kugo", "M4AD", "UAP", "SBY", "HALFNAKED"];
 const PER_CREATOR = 25; // produk per kreator (maksimal 25)
-const SORT = "newest";    // pilih salah satu kunci di SORTS
+const SORT = "newest";  // pilih salah satu kunci di SORTS
 const SORTS = {
   best: {},                                                    // urutan bawaan IMVU (Best Match)
   newest: { quickfind: "new", sort: "id", sortorder: "desc" }, // terbaru
@@ -46,17 +42,35 @@ function parse(html) {
   }).filter(Boolean);
 }
 
-async function fetchCreator({ id }) {
-  const u = "https://www.imvu.com/shop/web_search.php?" + new URLSearchParams({
-    manufacturers_id: id, page: "1", offset: "25", ...SORTS[SORT]
-  });
+const BASE = "https://www.imvu.com/shop/web_search.php?";
+const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; SND-Marketplace/1.0)", "accept-language": "en" };
+const idCache = new Map(); // username -> ID kreator, bertahan selama fungsi masih "hangat"
+
+async function getHtml(params) {
   try {
-    const r = await fetch(u, {
-      headers: { "user-agent": "Mozilla/5.0 (compatible; SND-Marketplace/1.0)", "accept-language": "en" },
-      signal: AbortSignal.timeout(8000)
-    });
-    return r.ok ? parse(await r.text()).slice(0, PER_CREATOR) : [];
-  } catch { return []; }
+    const r = await fetch(BASE + new URLSearchParams(params), { headers: HEADERS, signal: AbortSignal.timeout(6000) });
+    return r.ok ? await r.text() : "";
+  } catch { return ""; }
+}
+
+// username -> ID: cari username di katalog, lalu ambil produk yang nama kreatornya sama persis
+async function resolveId(name) {
+  const key = name.toLowerCase();
+  if (idCache.has(key)) return idCache.get(key);
+  const pages = await Promise.all([1, 2, 3].map(page =>
+    getHtml({ keywords: name, within: "all_products", offset: "25", page: String(page) })));
+  for (const html of pages) {
+    const hit = parse(html).find(i => i.creator && i.by.toLowerCase() === key);
+    if (hit) { idCache.set(key, hit.creator); return hit.creator; }
+  }
+  return null;
+}
+
+async function fetchCreator(c) {
+  const id = (c && c.id) || (/^\d+$/.test(c) ? c : await resolveId(String((c && c.name) || c)));
+  if (!id) return [];
+  const html = await getHtml({ manufacturers_id: id, page: "1", offset: "25", ...SORTS[SORT] });
+  return parse(html).slice(0, PER_CREATOR);
 }
 
 module.exports = async (req, res) => {
