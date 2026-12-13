@@ -57,6 +57,7 @@ body::after{z-index:-1;opacity:.7;-webkit-mask-image:radial-gradient(280px circl
 .st button{display:inline-flex;align-items:center;gap:14px;font:700 12px "Space Mono",monospace;letter-spacing:.14em;text-transform:uppercase;background:#fff;color:#111;border:0;border-radius:99px;padding:6px 6px 6px 22px;cursor:pointer}
 .st button u{width:34px;height:34px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;text-decoration:none;transition:transform .35s}
 .st button:hover u{transform:rotate(45deg) scale(1.1)}
+.st .ext{margin-left:18px;font:400 11px "Space Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#cfd1d3;text-decoration:underline}
 .stk{position:relative;flex:none;width:clamp(150px,30vw,300px);height:230px;transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .2s}
 .sk{position:absolute;top:50%;left:50%;width:62%;aspect-ratio:1;margin:-31% 0 0 -31%;border-radius:18px;overflow:hidden;border:2px solid rgba(255,255,255,.7);box-shadow:0 18px 40px rgba(0,0,0,.6);z-index:calc(3 - var(--j));transform:translate(calc((var(--j) - 1) * 46%),calc((var(--j) - 1) * -6%)) rotate(calc((var(--j) - 1) * 9deg));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .stk:hover .sk{transform:translate(calc((var(--j) - 1) * 62%),calc((var(--j) - 1) * -10%)) rotate(calc((var(--j) - 1) * 12deg)) scale(1.05)}
@@ -123,7 +124,7 @@ footer a{color:inherit}
 <main id="cat" class="wrap">
 <header class="hero"><h1>Marketplace</h1><p class="sub">IMVU · Roblox — pick an item, buy it on the platform</p></header>
 <div class="hero2" id="ban"></div><div class="tabs" id="tabs"></div>
-<div class="shopl"><aside id="side"><input id="q" type="search" placeholder="Search" aria-label="Search"><select id="so" aria-label="Sort"><option value="new">Newest</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select><div id="fl"></div></aside><div id="shop"></div></div>
+<div class="shopl"><aside id="side"><input id="q" type="search" placeholder="Search" aria-label="Search"><select id="so" aria-label="Sort"><option value="new">Featured</option><option value="lo">Price: low to high</option><option value="hi">Price: high to low</option></select><div id="fl"></div></aside><div id="shop"></div></div>
 </main>
 <section id="admin" class="wrap" hidden></section>
 
@@ -134,17 +135,10 @@ const KEY="snd_market_v1";
 const PASS="ganti-passcode-ini"; // GANTI! Ini hanya pengaman ringan di sisi browser, bukan keamanan sungguhan.
 const PL={imvu:"IMVU",roblox:"Roblox"};
 const HOSTS={imvu:["imvu.com"],roblox:["roblox.com"]};
-// Data contoh. Link & ID di bawah hanya placeholder, ganti lewat dashboard admin.
-const SEED=[
-{id:"a1",name:"Chrome Devil Hoodie",platform:"imvu",price:"1200 Credits",url:"https://www.imvu.com/shop/product.php?products_id=1",image:"",status:"live"},
-{id:"a2",name:"Neon Club Set",platform:"imvu",price:"2500 Credits",url:"https://www.imvu.com/shop/product.php?products_id=2",image:"",status:"live"},
-{id:"a3",name:"SND Varsity Jacket",platform:"roblox",price:"150 Robux",url:"https://www.roblox.com/catalog/1/SND-Varsity-Jacket",image:"",status:"live"},
-{id:"a4",name:"Crystal Logo Chain",platform:"roblox",price:"75 Robux",url:"https://www.roblox.com/catalog/2/Crystal-Logo-Chain",image:"",status:"live"}
-];
 const $=s=>document.querySelector(s);
 function el(t,a={},...k){const e=document.createElement(t);for(const[x,v]of Object.entries(a))x in e?e[x]=v:e.setAttribute(x,v);e.append(...k);return e}
 function okUrl(p,u){try{const x=new URL(u);return x.protocol==="https:"&&HOSTS[p].some(h=>x.hostname===h||x.hostname.endsWith("."+h))}catch{return false}}
-const clean=a=>(Array.isArray(a)?a:[]).filter(i=>i&&HOSTS[i.platform]&&typeof i.name==="string"&&i.name&&okUrl(i.platform,i.url)).map(i=>({id:String(i.id||Math.random().toString(36).slice(2)),name:i.name.slice(0,80),by:String(i.by||"").slice(0,60),platform:i.platform,price:String(i.price||"").slice(0,40),url:i.url,image:/^https:\/\//i.test(i.image||"")?i.image:"",status:i.status==="draft"?"draft":"live"}));
+const clean=a=>(Array.isArray(a)?a:[]).filter(i=>i&&HOSTS[i.platform]&&typeof i.name==="string"&&i.name&&okUrl(i.platform,i.url)).map(i=>({id:String(i.id||Math.random().toString(36).slice(2)),name:i.name.slice(0,80),by:String(i.by||"").slice(0,60),cid:String(i.cid||"").replace(/\D/g,"").slice(0,20),platform:i.platform,price:String(i.price||"").slice(0,40),url:i.url,image:/^https:\/\//i.test(i.image||"")?i.image:"",status:i.status==="draft"?"draft":"live"}));
 
 let items=[],authed=false,filt="all",q="";
 async function get(u){try{const r=await fetch(u);if(r.ok)return clean(await r.json())}catch{}return[]}
@@ -153,11 +147,10 @@ async function load(){
   // item berstatus draft di products.json tetap menyembunyikan item otomatis; draft admin hanya berlaku di browser admin.
   let local=[];try{const s=localStorage.getItem(KEY);if(s)local=clean(JSON.parse(s))}catch{}
   const [auto,file]=await Promise.all([get("/api/imvu"),get("products.json")]);
-  const m=new Map(file.map(i=>[i.id,i]));
+  const ids=new Set(auto.map(a=>a.id)),m=new Map(file.filter(i=>!auto.length||i.platform!=="imvu"||ids.has(i.id)).map(i=>[i.id,i]));
   auto.forEach(a=>{const f=m.get(a.id);m.set(a.id,f&&f.status==="draft"?{...a,status:"draft"}:a)});
   local.forEach(i=>m.set(i.id,i));
   items=[...m.values()];
-  if(!items.length)items=clean(SEED);
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch{}}
 
@@ -204,13 +197,13 @@ function renderSide(live){
     Object.entries(cs).sort((a,b)=>b[1]-a[1]).forEach(([c,n])=>cl.append(btn(c,n,cr===c,()=>setF(filt,cr===c?"":c))));f.append(cl)}
 }
 function slideEl(n,l,shop){
-  const im=l.filter(i=>i.image),s=el("div",{class:"sl"}),stack=el("div",{class:"stk"});
+  const im=l.filter(i=>i.image),s=el("div",{class:"sl"}),stack=el("div",{class:"stk"});const cid=(l.find(i=>i.cid)||{}).cid;
   s.style.setProperty("--bg",im.length?"url("+JSON.stringify(im[0].image)+")":"none");
   im.slice(0,3).forEach((i,j)=>{const a=el("a",{class:"sk",href:i.url,target:"_blank",rel:"noopener noreferrer","aria-label":i.name},el("img",{src:i.image,alt:""}));a.style.setProperty("--j",j);stack.append(a)});
   const pr=l.map(pn).filter(Boolean),pf=[...new Set(l.map(i=>PL[i.platform]))].join(" + ");
   s.append(el("div",{class:"st"},el("small",{},shop?"CREATOR SHOP":"FEATURED CREATOR"),el("h2",{},n),
     el("p",{},l.length+" items · "+pf+(shop&&pr.length?" · from "+Math.min(...pr):"")),
-    el("button",{type:"button",onclick:()=>shop?setF("all","",1):setF("all",n,1)},shop?"ALL CREATORS":"SHOP THIS CREATOR",el("u",{},shop?"←":"↗"))),stack);
+    el("button",{type:"button",onclick:()=>shop?setF("all","",1):setF("all",n,1)},shop?"ALL CREATORS":"SHOP THIS CREATOR",el("u",{},shop?"←":"↗")),shop&&cid?el("a",{class:"ext",href:"https://www.imvu.com/shop/web_search.php?manufacturers_id="+cid,target:"_blank",rel:"noopener noreferrer"},"Full shop on IMVU ↗"):""),stack);
   tilt(stack,16);return s;
 }
 function renderBanners(live){
