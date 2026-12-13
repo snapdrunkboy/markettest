@@ -1,11 +1,11 @@
 // Vercel Serverless Function → https://domainmu/api/imvu
-// Mengambil produk dari pencarian katalog IMVU di sisi server (browser tidak bisa, diblokir CORS).
+// Mengambil produk dari katalog IMVU di sisi server (browser tidak bisa, diblokir CORS).
 // Hasilnya di-cache 30 menit supaya IMVU tidak dibanjiri request.
 
 // Kreator yang ditampilkan: cukup tulis username IMVU-nya (huruf besar/kecil bebas).
 // Kalau ada username yang tidak ketemu, pakai bentuk { id: "ANGKA" } untuk kreator itu
-// (ANGKA = angka setelah "manufacturers_id=" di URL toko kreator).
-const CREATORS = ["Kugo", "M4AD", "Erry", "UAP", "SBY", "HALFNAKED"];
+// (ANGKA = angka setelah "manufacturers_id=" di URL toko kreator, atau lihat field "cid" di hasil /api/imvu).
+const CREATORS = ["Kugo", "M4AD", "UAP", "SBY", "Erry", "HALFNAKED"];
 const PER_CREATOR = 25; // produk per kreator (maksimal 25)
 const SORT = "newest";  // pilih salah satu kunci di SORTS
 const SORTS = {
@@ -31,10 +31,12 @@ function parse(html) {
     const t = (c.match(/title="([^"]+)"/) || c.match(/alt="([^"]+)"/) || [])[1];
     const image = (c.match(/https:\/\/userimages[^"'\s)]+\.(?:gif|png|jpe?g)/i) || [])[0] || "";
     const creator = (c.match(/manufacturers_id=(\d+)/) || [])[1];
+    // username kreator: link manufacturers_id pertama yang benar-benar berisi teks (bukan link gambar kosong)
+    const by = dec((([...c.matchAll(/manufacturers_id=\d+[^>]*>\s*([^<\s][^<]*)<\/a>/g)][0]) || [])[1] || "").trim();
     const after = (c.match(/manufacturers_id=\d+[^>]*>[^<]*<\/a>([\s\S]{0,400})/) || [])[1] || "";
     const p = after.replace(/<[^>]+>/g, " ").match(/\b(\d[\d,]*)\b/);
     return t && {
-      id, creator, by: dec(((c.match(/manufacturers_id=\d+[^>]*>([^<]*)<\/a>/) || [])[1] || "").trim()), name: dec(t), platform: "imvu",
+      id, creator, by, name: dec(t), platform: "imvu",
       price: p ? p[1].replace(/,/g, "") + " Credits" : "",
       url: "https://www.imvu.com/shop/product.php?products_id=" + id,
       image, status: "live"
@@ -67,17 +69,28 @@ async function resolveId(name) {
 }
 
 async function fetchCreator(c) {
+  const label = String((c && (c.name || c.id)) || c);
   const id = (c && c.id) || (/^\d+$/.test(c) ? c : await resolveId(String((c && c.name) || c)));
-  if (!id) return [];
+  if (!id) return { label, items: [] };
   const html = await getHtml({ manufacturers_id: id, page: "1", offset: "25", ...SORTS[SORT] });
-  return parse(html).slice(0, PER_CREATOR);
+  return { label, items: parse(html).slice(0, PER_CREATOR) };
 }
 
 module.exports = async (req, res) => {
   // semua kreator diambil paralel
-  const all = (await Promise.all(CREATORS.map(fetchCreator))).flat();
+  const results = await Promise.all(CREATORS.map(fetchCreator));
+  const all = results.flatMap(r => r.items);
   if (!all.length) return res.status(502).json([]); // gagal / format halaman berubah: jangan di-cache
+
   const out = [...new Map(all.map(i => [i.id, i])).values()].map(({ creator, ...i }) => ({ ...i, cid: creator }));
-  res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=86400");
+
+  // kalau ada kreator yang gagal diambil, cache pendek saja supaya cepat dicoba lagi
+  const failed = results.filter(r => !r.items.length).map(r => r.label);
+  if (failed.length) {
+    res.setHeader("X-Unresolved", encodeURIComponent(failed.join(",")));
+    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+  } else {
+    res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=86400");
+  }
   res.status(200).json(out);
 };
