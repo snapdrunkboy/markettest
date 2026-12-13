@@ -2,9 +2,21 @@
 // Mengambil produk dari pencarian katalog IMVU di sisi server (browser tidak bisa, diblokir CORS).
 // Hasilnya di-cache 30 menit supaya IMVU tidak dibanjiri request.
 
-const KEYWORDS = "snapdrunk"; // kata kunci pencarian di katalog IMVU
-const CREATORS = [];          // opsional: batasi ke ID kreator, mis. ["353821255"]. Kosong = semua hasil
-const PAGES = 20;              // jumlah halaman yang diambil (25 produk per halaman)
+// Kreator yang ditampilkan. ID = angka setelah "manufacturers_id=" pada link toko kreator di IMVU.
+const CREATORS = [
+  { id: "169961820" }, // Kugo
+  { id: "353821255" }, // M4AD
+  { id: "290045234" }, //  Uap
+  { id: "73717541" }, //  SBY
+  { id: "272242282" }, //  HALFNAKED
+];
+const PER_CREATOR = 12; // produk per kreator (maksimal 25)
+const SORT = "best";    // pilih salah satu kunci di SORTS
+const SORTS = {
+  best: {},                                                    // urutan bawaan IMVU (Best Match)
+  newest: { quickfind: "new", sort: "id", sortorder: "desc" }, // terbaru
+  // Urutan lain (mis. Avg. User Rating): pilih di halaman IMVU, lalu salin nilai quickfind/sort/sortorder dari URL-nya ke sini.
+};
 
 const dec = s => s
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
@@ -34,26 +46,24 @@ function parse(html) {
   }).filter(Boolean);
 }
 
-async function fetchPage(p) {
+async function fetchCreator({ id }) {
   const u = "https://www.imvu.com/shop/web_search.php?" + new URLSearchParams({
-    keywords: KEYWORDS, within: "all_products", quickfind: "new", sort: "id", sortorder: "desc",
-    derivable: "0", derived_from: "0", product_rating: "0", offset: "25", page: String(p)
+    manufacturers_id: id, page: "1", offset: "25", ...SORTS[SORT]
   });
   try {
     const r = await fetch(u, {
       headers: { "user-agent": "Mozilla/5.0 (compatible; SND-Marketplace/1.0)", "accept-language": "en" },
       signal: AbortSignal.timeout(8000)
     });
-    return r.ok ? parse(await r.text()) : [];
+    return r.ok ? parse(await r.text()).slice(0, PER_CREATOR) : [];
   } catch { return []; }
 }
 
 module.exports = async (req, res) => {
-  // semua halaman diambil paralel supaya cepat
-  let all = (await Promise.all(Array.from({ length: PAGES }, (_, k) => fetchPage(k + 1)))).flat();
+  // semua kreator diambil paralel
+  const all = (await Promise.all(CREATORS.map(fetchCreator))).flat();
   if (!all.length) return res.status(502).json([]); // gagal / format halaman berubah: jangan di-cache
-  if (CREATORS.length) all = all.filter(i => CREATORS.includes(i.creator));
-  all = [...new Map(all.map(i => [i.id, i])).values()].map(({ creator, ...i }) => i);
+  const out = [...new Map(all.map(i => [i.id, i])).values()].map(({ creator, ...i }) => ({ ...i, cid: creator }));
   res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=86400");
-  res.status(200).json(all);
+  res.status(200).json(out);
 };
