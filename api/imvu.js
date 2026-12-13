@@ -4,7 +4,7 @@
 
 const KEYWORDS = "snapdrunk"; // kata kunci pencarian di katalog IMVU
 const CREATORS = [];          // opsional: batasi ke ID kreator, mis. ["353821255"]. Kosong = semua hasil
-const PAGES = 2;              // jumlah halaman yang diambil (25 produk per halaman)
+const PAGES = 20;              // jumlah halaman yang diambil (25 produk per halaman)
 
 const dec = s => s
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
